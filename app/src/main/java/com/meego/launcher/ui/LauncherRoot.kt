@@ -1,6 +1,7 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.meego.launcher.ui
 
-import android.app.ActivityManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -76,9 +77,9 @@ fun LauncherRoot(activityContext: ComponentActivity) {
         }
     }
     val dismissTask: (RecentTask) -> Unit = { task ->
-        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-        am?.removeTask(task.taskId)
-        tasks = tasks.filterNot { it.taskId == task.taskId }
+        // Android 5+ 第三方应用无法真正结束别的应用任务（removeTask 是隐藏 API），
+        // 这里只把卡片从列表移除，进程交给系统回收。
+        tasks = tasks.filterNot { it.packageName == task.packageName }
     }
 
     BoxWithConstraints(
