@@ -1,5 +1,7 @@
 # MeeLauncher
 
+[![Build](https://github.com/sai-meago/MeeLauncher/actions/workflows/build.yml/badge.svg)](https://github.com/sai-meago/MeeLauncher/actions/workflows/build.yml)
+
 Meego (N9 / Harmattan) 风格的安卓启动器，为 BlackBerry KEY2 物理全键盘打造。
 
 ## 三视图（同 N9）
