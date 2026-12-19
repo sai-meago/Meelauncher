@@ -3,6 +3,7 @@ package com.meego.launcher.ui
 import android.content.pm.PackageManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -121,7 +122,7 @@ private fun RecentCard(task: RecentTask, onOpen: () -> Unit, onDismiss: () -> Un
             Modifier
                 .matchParentSize()
                 .pointerInput(Unit) {
-                    androidx.compose.foundation.gestures.detectTapGestures { onOpen() }
+                    detectTapGestures { onOpen() }
                 }
         )
     }
