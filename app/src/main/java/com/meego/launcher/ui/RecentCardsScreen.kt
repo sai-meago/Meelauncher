@@ -124,8 +124,9 @@ private fun RecentCard(
 ) {
     val context = LocalContext.current
     var dy by remember(task.packageName) { mutableStateOf(0f) }
+    val glyph = remember(task.packageName) { N9Icons.glyphFor(task.packageName, task.label) }
     var icon by remember(task.packageName) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(task.packageName) { icon = IconLoader.loadPackage(context, task.packageName) }
+    LaunchedEffect(task.packageName) { if (glyph == null) icon = IconLoader.loadPackage(context, task.packageName) }
 
     Box(
         modifier = Modifier
@@ -156,7 +157,7 @@ private fun RecentCard(
             verticalArrangement = Arrangement.Center,
             modifier = Modifier.fillMaxSize(),
         ) {
-            MeeTile(bitmap = icon, size = 96.dp)
+            MeeTile(bitmap = icon, size = 96.dp, glyph = glyph)
             Spacer(Modifier.height(18.dp))
             Text(
                 task.label,
