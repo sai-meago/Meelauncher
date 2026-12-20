@@ -1,4 +1,4 @@
-package com.meego.launcher.ui
+package com.meego.launcher.model
 
 import android.content.Context
 import android.content.Intent
