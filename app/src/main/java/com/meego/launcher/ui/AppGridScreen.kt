@@ -58,8 +58,9 @@ fun AppPage(entries: List<AppEntry>, onOpen: (AppEntry) -> Unit) {
 @Composable
 private fun AppCell(entry: AppEntry, onClick: () -> Unit) {
     val context = LocalContext.current
+    val glyph = remember(entry.key) { N9Icons.glyphFor(entry.packageName, entry.label) }
     var bmp by remember(entry.key) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(entry.key) { bmp = IconLoader.load(context, entry) }
+    LaunchedEffect(entry.key) { if (glyph == null) bmp = IconLoader.load(context, entry) }
 
     Box(
         contentAlignment = Alignment.Center,
@@ -67,6 +68,6 @@ private fun AppCell(entry: AppEntry, onClick: () -> Unit) {
             detectTapGestures(onTap = { onClick() })
         },
     ) {
-        MeeTile(bitmap = bmp, size = 62.dp)
+        MeeTile(bitmap = bmp, size = 62.dp, glyph = glyph)
     }
 }
