@@ -69,8 +69,9 @@ fun FeedScreen(items: List<FeedItem>, onOpen: (FeedItem) -> Unit) {
 @Composable
 private fun FeedRow(item: FeedItem, onClick: () -> Unit) {
     val context = LocalContext.current
+    val glyph = remember(item.packageName) { N9Icons.glyphFor(item.packageName) }
     var icon by remember(item.packageName) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(item.packageName) { icon = IconLoader.loadPackage(context, item.packageName) }
+    LaunchedEffect(item.packageName) { if (glyph == null) icon = IconLoader.loadPackage(context, item.packageName) }
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -79,7 +80,7 @@ private fun FeedRow(item: FeedItem, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 12.dp)
     ) {
-        MeeTile(bitmap = icon, size = 40.dp)
+        MeeTile(bitmap = icon, size = 40.dp, glyph = glyph)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
