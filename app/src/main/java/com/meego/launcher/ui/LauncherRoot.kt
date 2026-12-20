@@ -2,18 +2,24 @@
 
 package com.meego.launcher.ui
 
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.provider.Settings
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.meego.launcher.feed.FeedStore
@@ -33,37 +41,45 @@ import com.meego.launcher.model.AppEntry
 import com.meego.launcher.model.AppRepository
 import com.meego.launcher.recent.RecentRepository
 import com.meego.launcher.recent.RecentTask
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 根视图：一个横向序列串起 N9 的全部页面
  *
  *   事件流 ← 应用第1页 ← 应用第2页 ← … ← 多任务卡片
- *
- * 这与 MeeGo Harmattan 一致：事件、应用、多任务不是三个独立「Tab」，
- * 而是同一串可横扫的页面；应用多时中间会有多页。
  */
 @Composable
 fun LauncherRoot(activityContext: ComponentActivity) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val repo = remember { RecentRepository(context) }
 
     var apps by remember { mutableStateOf<List<AppEntry>?>(null) }
     var feed by remember { mutableStateOf(FeedStore.snapshot()) }
     var tasks by remember { mutableStateOf(emptyList<RecentTask>()) }
+    var usageAccess by remember { mutableStateOf(repo.hasAccess()) }
+    var isDefaultHome by remember { mutableStateOf(isDefaultLauncher(context)) }
 
-    LaunchedEffect(Unit) {
-        apps = AppRepository(context).query()
-        FeedStore.listener = { feed = FeedStore.snapshot() }
-        tasks = RecentRepository(context).query()
+    fun refreshRecent() {
+        usageAccess = repo.hasAccess()
+        tasks = if (usageAccess) repo.query() else emptyList()
     }
 
-    // 每次回到桌面（按 Home 回来）刷新后台卡片
+    LaunchedEffect(Unit) {
+        apps = withContext(Dispatchers.IO) { AppRepository(context).query() }
+        FeedStore.listener = { feed = FeedStore.snapshot() }
+        refreshRecent()
+    }
+
+    // 每次回到桌面（按 Home 回来）刷新：默认桌面状态 + 后台卡片
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                tasks = RecentRepository(context).query()
+                isDefaultHome = isDefaultLauncher(context)
+                refreshRecent()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -76,31 +92,36 @@ fun LauncherRoot(activityContext: ComponentActivity) {
         return
     }
 
-    // 每页 16 个（4×4），与 N9 一致
     val pages = remember(list) {
         if (list.isEmpty()) listOf(emptyList<AppEntry>()) else list.chunked(16)
     }
-    // 页面编号：0=事件流，1..pages.size=应用页，末尾=多任务
     val pagerState = rememberPagerState(initialPage = 1, pageCount = { pages.size + 2 })
     val tasksPage = pages.size + 1
 
     val openApp: (AppEntry) -> Unit = { app ->
-        context.startActivity(
-            Intent(Intent.ACTION_MAIN).apply {
-                addCategory(Intent.CATEGORY_LAUNCHER)
-                component = ComponentName(app.packageName, app.activityName)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val exact = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            component = ComponentName(app.packageName, app.activityName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            context.startActivity(exact)
+        } catch (e: ActivityNotFoundException) {
+            context.packageManager.getLaunchIntentForPackage(app.packageName)?.let {
+                it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                runCatching { context.startActivity(it) }
             }
-        )
+        } catch (e: SecurityException) {
+            // 个别应用禁止外部启动，忽略即可
+        }
     }
     val openTask: (RecentTask) -> Unit = { task ->
         context.packageManager.getLaunchIntentForPackage(task.packageName)?.let {
             it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(it)
+            runCatching { context.startActivity(it) }
         }
     }
     val dismissTask: (RecentTask) -> Unit = { task ->
-        // 第三方应用无法真正结束别人的任务（removeTask 为隐藏 API），只从列表移除
         tasks = tasks.filterNot { it.packageName == task.packageName }
     }
 
@@ -114,13 +135,15 @@ fun LauncherRoot(activityContext: ComponentActivity) {
                 page == 0 -> FeedScreen(items = feed, onOpen = { item ->
                     context.packageManager.getLaunchIntentForPackage(item.packageName)?.let {
                         it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        context.startActivity(it)
+                        runCatching { context.startActivity(it) }
                     }
                 })
                 page == tasksPage -> RecentCardsScreen(
                     tasks = tasks,
+                    hasAccess = usageAccess,
                     onOpen = openTask,
                     onDismiss = dismissTask,
+                    onRequestAccess = { openUsageAccess(context) },
                 )
                 else -> AppPage(
                     entries = pages.getOrElse(page - 1) { emptyList() },
@@ -129,7 +152,6 @@ fun LauncherRoot(activityContext: ComponentActivity) {
             }
         }
 
-        // 顶部：状态行 + 应用页指示点（N9 的点在顶部）
         Column(
             Modifier.align(Alignment.TopCenter),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -140,7 +162,19 @@ fun LauncherRoot(activityContext: ComponentActivity) {
             }
         }
 
-        // 物理键盘
+        // 未设为默认桌面：N9 不会出现这个提示，但不提示用户就会以为"按 Home 就退出"
+        if (!isDefaultHome) {
+            Text(
+                "未设为默认桌面 · 按 Home 会回到原桌面 · 点此设置",
+                color = MeeColors.warn,
+                fontSize = 11.sp,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 14.dp)
+                    .clickable { openHomeSettings(context) },
+            )
+        }
+
         val keyHandler = remember(pagerState, pages) {
             KeyRouteHandler(
                 onLetter = { c ->
@@ -160,11 +194,38 @@ fun LauncherRoot(activityContext: ComponentActivity) {
     }
 }
 
+/** 当前默认桌面是不是自己。 */
+@Suppress("DEPRECATION")
+private fun isDefaultLauncher(context: Context): Boolean {
+    val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+    val resolved = context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+    return resolved?.activityInfo?.packageName == context.packageName
+}
+
+private fun openHomeSettings(context: Context) {
+    val intents = listOf(
+        Intent(Settings.ACTION_HOME_SETTINGS),
+        Intent(Settings.ACTION_SETTINGS),
+    )
+    for (i in intents) {
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            context.startActivity(i)
+            return
+        } catch (e: ActivityNotFoundException) {
+            // 继续尝试下一个
+        }
+    }
+}
+
+private fun openUsageAccess(context: Context) {
+    val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }
+}
+
 /**
  * Key2 物理键盘路由（启动器界面没有输入框，按键不经输入法）。
- *   字母 a-z：跳到该字母首个应用所在页
- *   空格 / →：下一页；← / 退格：上一页
- *   sym：事件流；end：多任务
  */
 class KeyRouteHandler(
     private val onLetter: (Char) -> Unit,
