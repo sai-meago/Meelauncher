@@ -11,8 +11,8 @@ android {
         applicationId = "com.meego.launcher"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.2.0-n9"
+        versionCode = 3
+        versionName = "0.3.0-n9"
     }
 
     // 固定签名，保证每版可覆盖安装（CI 默认用临时 debug keystore，每版签名都不同）
