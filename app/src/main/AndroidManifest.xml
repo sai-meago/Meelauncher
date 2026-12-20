@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <!-- 多任务卡片读应用使用记录 -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+    <!-- 桌面需要看到全部可启动应用（Android 11+ 包可见性） -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
     <application
         android:label="MeeLauncher"
