@@ -1,5 +1,6 @@
 package com.meego.launcher.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -86,22 +87,26 @@ fun MeeDots(count: Int, current: Int, modifier: Modifier = Modifier) {
 }
 
 /**
- * N9 图标呈现：**图标原样**，只做圆角裁剪，不加底座、不加边框、不加阴影。
- * N9 上每个应用的图标就是它自己的图案贴在黑底上。
+ * N9 图标呈现：
+ *   1) 有内置 N9 图标（常用应用）→ 纯色圆角底 + 白色图形
+ *   2) 否则用应用自带图标，只做圆角裁剪，不加底座、边框、阴影
  */
 @Composable
-fun MeeTile(bitmap: ImageBitmap?, size: Dp = 62.dp) {
+fun MeeTile(bitmap: ImageBitmap?, size: Dp = 62.dp, glyph: N9Glyph? = null) {
     val corner = RoundedCornerShape(size * 0.22f)
-    if (bitmap != null) {
-        Image(
+    when {
+        glyph != null -> Canvas(Modifier.size(size).clip(corner)) {
+            drawRect(glyph.bg)
+            glyph.draw(this, this.size.minDimension)
+        }
+        bitmap != null -> Image(
             bitmap = bitmap,
             contentDescription = null,
             modifier = Modifier
                 .size(size)
                 .clip(corner)
         )
-    } else {
-        Box(
+        else -> Box(
             Modifier
                 .size(size)
                 .clip(corner)
