@@ -12,6 +12,7 @@ import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
@@ -60,7 +62,8 @@ fun LauncherRoot(activityContext: ComponentActivity) {
     var feed by remember { mutableStateOf(FeedStore.snapshot()) }
     var tasks by remember { mutableStateOf(emptyList<RecentTask>()) }
     var usageAccess by remember { mutableStateOf(repo.hasAccess()) }
-    var isDefaultHome by remember { mutableStateOf(isDefaultLauncher(context)) }
+    var isDefaultHome by remember { mutableStateOf(com.meego.launcher.LauncherStatus.isDefaultHome(context)) }
+    var showDiag by remember { mutableStateOf(false) }
 
     fun refreshRecent() {
         usageAccess = repo.hasAccess()
@@ -78,7 +81,7 @@ fun LauncherRoot(activityContext: ComponentActivity) {
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                isDefaultHome = isDefaultLauncher(context)
+                isDefaultHome = com.meego.launcher.LauncherStatus.isDefaultHome(context)
                 refreshRecent()
             }
         }
@@ -152,13 +155,16 @@ fun LauncherRoot(activityContext: ComponentActivity) {
             }
         }
 
-        Column(
-            Modifier.align(Alignment.TopCenter),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .pointerInput(Unit) { detectTapGestures(onLongPress = { showDiag = !showDiag }) },
         ) {
-            MeeStatusBar(eventCount = feed.size)
-            if (pagerState.currentPage in 1..pages.size) {
-                MeeDots(count = pages.size, current = pagerState.currentPage - 1)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                MeeStatusBar(eventCount = feed.size)
+                if (pagerState.currentPage in 1..pages.size) {
+                    MeeDots(count = pages.size, current = pagerState.currentPage - 1)
+                }
             }
         }
 
@@ -173,6 +179,10 @@ fun LauncherRoot(activityContext: ComponentActivity) {
                     .padding(bottom = 14.dp)
                     .clickable { openHomeSettings(context) },
             )
+        }
+
+        if (showDiag) {
+            DiagPanel(onClose = { showDiag = false })
         }
 
         val keyHandler = remember(pagerState, pages) {
@@ -192,14 +202,6 @@ fun LauncherRoot(activityContext: ComponentActivity) {
             onDispose { activityContext.clearKeyHandler() }
         }
     }
-}
-
-/** 当前默认桌面是不是自己。 */
-@Suppress("DEPRECATION")
-private fun isDefaultLauncher(context: Context): Boolean {
-    val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-    val resolved = context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
-    return resolved?.activityInfo?.packageName == context.packageName
 }
 
 private fun openHomeSettings(context: Context) {
@@ -258,4 +260,36 @@ object KeyHandlerHost {
     val map = mutableMapOf<ComponentActivity, KeyRouteHandler>()
     fun dispatch(activity: ComponentActivity, keyCode: Int, event: KeyEvent): Boolean =
         map[activity]?.handle(keyCode, event) ?: false
+}
+
+/** 诊断面板：长按顶栏时间开关。看清 Home 到底发生了什么。 */
+@Composable
+private fun DiagPanel(onClose: () -> Unit) {
+    var tick by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(500)
+            tick++
+        }
+    }
+    // 读一次 tick 触发重绘
+    @Suppress("UNUSED_VARIABLE")
+    val t = tick
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(androidx.compose.ui.graphics.Color(0xE6000000))
+            .pointerInput(Unit) { detectTapGestures { onClose() } }
+            .padding(28.dp),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+    ) {
+        Text("默认桌面：${com.meego.launcher.Diag.defaultHomePkg}", color = MeeColors.text, fontSize = 13.sp)
+        Text("本应用：${com.meego.launcher.Diag.selfPackage}", color = MeeColors.sub, fontSize = 13.sp)
+        Text("是否默认：${if (com.meego.launcher.LauncherStatus.isDefaultHome(LocalContext.current)) "是" else "否"}", color = MeeColors.sub, fontSize = 13.sp)
+        Text("HOME 按键次数：${com.meego.launcher.Diag.homeKeyCount}", color = MeeColors.sub, fontSize = 13.sp)
+        Text("onNewIntent 次数：${com.meego.launcher.Diag.newIntentCount}", color = MeeColors.sub, fontSize = 13.sp)
+        Text("最后事件：${com.meego.launcher.Diag.lastEvent}", color = MeeColors.sub, fontSize = 13.sp)
+        Text("（点任意处关闭）", color = MeeColors.dim, fontSize = 11.sp)
+    }
 }
