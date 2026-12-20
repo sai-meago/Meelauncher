@@ -11,11 +11,25 @@ android {
         applicationId = "com.meego.launcher"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0-mvp"
+        versionCode = 2
+        versionName = "0.2.0-n9"
+    }
+
+    // 固定签名，保证每版可覆盖安装（CI 默认用临时 debug keystore，每版签名都不同）
+    signingConfigs {
+        create("shared") {
+            storeFile = rootProject.file("keystore/meelauncher.p12")
+            storeType = "PKCS12"
+            storePassword = "meelauncher"
+            keyAlias = "meelauncher"
+            keyPassword = "meelauncher"
+        }
     }
 
     buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("shared")
+        }
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
