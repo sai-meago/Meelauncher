@@ -1,6 +1,7 @@
 package com.meego.launcher.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -31,24 +32,62 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.meego.launcher.recent.RecentTask
 
 /**
- * 多任务卡片（N9）：横向一排卡片，居中卡片完整、两侧露出邻卡边缘，
- * 上甩关闭。系统不向第三方桌面提供任务截图，卡片用应用图标代替预览。
+ * 多任务卡片（N9）：横向一排，居中卡片完整、两侧露出邻卡边缘，上甩关闭。
+ * 系统不向第三方桌面提供任务截图，卡片用应用图标代替预览。
  */
 @Composable
 fun RecentCardsScreen(
     tasks: List<RecentTask>,
+    hasAccess: Boolean,
     onOpen: (RecentTask) -> Unit,
     onDismiss: (RecentTask) -> Unit,
+    onRequestAccess: () -> Unit,
 ) {
     if (tasks.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("没有最近使用的应用", color = MeeColors.dim, fontSize = 14.sp)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(horizontal = 40.dp),
+            ) {
+                if (hasAccess) {
+                    Text("暂无最近使用记录", color = MeeColors.sub, fontSize = 15.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "授权后先用几个应用，再回到桌面即可看到",
+                        color = MeeColors.dim,
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                } else {
+                    Text(
+                        "需要「使用情况访问权限」",
+                        color = MeeColors.text,
+                        fontSize = 15.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Android 不向第三方桌面提供最近任务，只能读取应用使用记录",
+                        color = MeeColors.dim,
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        "点此去授权",
+                        color = MeeColors.accent,
+                        fontSize = 13.sp,
+                        modifier = Modifier.clickable { onRequestAccess() },
+                    )
+                }
+            }
         }
         return
     }
@@ -78,8 +117,8 @@ fun RecentCardsScreen(
 @Composable
 private fun RecentCard(
     task: RecentTask,
-    cardW: androidx.compose.ui.unit.Dp,
-    cardH: androidx.compose.ui.unit.Dp,
+    cardW: Dp,
+    cardH: Dp,
     onOpen: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -117,7 +156,7 @@ private fun RecentCard(
             verticalArrangement = Arrangement.Center,
             modifier = Modifier.fillMaxSize(),
         ) {
-            MeeTile(bitmap = icon, size = 92.dp)
+            MeeTile(bitmap = icon, size = 96.dp)
             Spacer(Modifier.height(18.dp))
             Text(
                 task.label,
