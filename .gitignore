@@ -8,3 +8,6 @@
 /captures
 .externalNativeBuild
 .cxx
+
+# 只提交签名库，不提交私钥/证书原文
+keystore/*.pem
